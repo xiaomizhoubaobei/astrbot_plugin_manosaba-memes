@@ -14,17 +14,37 @@ from .models import Character, Option, Statement
 
 # Compile flags into the pattern: AstrBot's regex decorator does not apply a
 # separate flags keyword to RegexFilter.
-TRIAL_TRIGGER = re.compile(r"^\s*【(?:疑问|反驳|伪证|赞同|魔法)(?:[:：][^】]*)?】")
-TRIAL_LINE = re.compile(r"【(疑问|反驳|伪证|赞同|魔法)(?:[:：]([^】]*))?】(.*)")
+_VALID_TRIAL_TAG = r"【(?:疑问|反驳|伪证|赞同|魔法)(?:[:：][^】\r\n]*)?】"
+_TRIALISH_FIRST_LINE = (
+    r"【(?:疑问|反驳|伪证|赞同|魔法|疑問|反駁|偽證|贊同)"
+    r"(?=[:：】 \t\r\n]|$)[^\r\n]*"
+)
+TRIAL_TRIGGER = re.compile(
+    rf"\A\s*(?:{_VALID_TRIAL_TAG}|"
+    rf"{_TRIALISH_FIRST_LINE}(?s:.*?^[^\S\r\n]*{_VALID_TRIAL_TAG}))",
+    re.MULTILINE,
+)
+TRIAL_LINE = re.compile(r"【(疑问|反驳|伪证|赞同|魔法)(?:[:：]([^】\r\n]*))?】(.*)")
 
 
 def parse_anan(content: str) -> tuple[str, Optional[str]]:
     """Parse an “Anan says” command into text and optional face name."""
     content = content.strip()
-    parts = content.rsplit(None, 1)
     face = None
-    if len(parts) == 2 and parts[1] in FACE_WHITELIST:
-        content, face = parts
+    explicit = re.search(r"(?:^|\s)表情=(\S*)$", content)
+    if explicit:
+        face = explicit.group(1)
+        content = content[: explicit.start()].strip()
+        if not face:
+            raise ValueError("请在表情=后填写表情名")
+        if face not in FACE_WHITELIST:
+            raise ValueError(
+                f"无效的表情名 '{face}'，可选：害羞、生气、病娇、无语、开心"
+            )
+    else:
+        parts = content.rsplit(None, 1)
+        if len(parts) == 2 and parts[1] in FACE_WHITELIST:
+            content, face = parts
     text = content.replace("\\n", "\n").strip()
     if not text:
         raise ValueError("请输入要写在素描本上的文本")

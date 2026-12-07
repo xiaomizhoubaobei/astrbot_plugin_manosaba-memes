@@ -3,12 +3,15 @@ from pathlib import Path
 from typing import List, Optional, Tuple
 
 from PIL import Image
-from sketchbook import Drawer  # type: ignore
-from sketchbook import FontSet  # type: ignore
-from sketchbook import Layer  # type: ignore
-from sketchbook import ParseRule  # type: ignore
-from sketchbook import Region  # type: ignore
-from sketchbook import TextStyle  # type: ignore
+from sketchbook import (  # type: ignore
+    Drawer,
+    FontSet,
+    Layer,
+    ParseRule,
+    Region,
+    StyleMod,
+    TextStyle,
+)
 
 from .constants import (
     ANAN_REGION_HEIGHT,
@@ -38,23 +41,45 @@ from .constants import (
     TRIAL_IMAGE_HEIGHT,
     TRIAL_IMAGE_WIDTH,
 )
-from .emoji_renderer import has_emoji, render_mixed
+from .emoji_renderer import (
+    TextFitError,
+    has_emoji,
+    native_highlight_markup,
+    render_mixed,
+)
 from .models import Character, Option, Statement
 
 PLUGIN_PATH = Path(__file__).parent
 
 
-def _text_style(max_font_size: Optional[int] = None) -> TextStyle:
-    """Build a sketchbook 1.x text style matching the legacy bracket highlight."""
+def _text_style(
+    max_font_size: Optional[int] = None, parse_rules: Optional[list] = None
+) -> TextStyle:
+    """Build the native text style; paired bracket parsing is supplied per text."""
     return TextStyle(
         color=TEXT_COLOR,
         max_font_size=max_font_size,
         antialias=False,
-        parse_rules=[
-            ParseRule.cn_bracket(BRACKET_COLOR),
-            ParseRule.bracket(BRACKET_COLOR),
-        ],
+        parse_rules=parse_rules or [],
     )
+
+
+def _native_text_image(
+    text: str, fonts: FontSet, width: int, height: int, max_font_size: Optional[int]
+) -> bytes:
+    """Render native text into its exact transparent text region or fail."""
+    markup, start, end = native_highlight_markup(text)
+    style = _text_style(
+        max_font_size,
+        [ParseRule("paired-highlight", start, end, StyleMod(color=BRACKET_COLOR))],
+    )
+    drawer = Drawer(width, height, fonts)
+    drawer.layer(Layer("text").text(markup, Region(0, 0, width, height), style))
+    image_bytes = drawer.render()
+    with Image.open(BytesIO(image_bytes)) as image:
+        if image.getchannel("A").getbbox() is None:
+            raise TextFitError("文本过长或换行过多，无法在图片区域内清晰显示")
+    return image_bytes
 
 
 def get_anan_base_image(face: Optional[str] = None) -> str:
@@ -126,18 +151,10 @@ def draw_anan(text: str, face: Optional[str] = None) -> bytes:
             Region(0, 0, drawer.size[0], drawer.size[1]),
         )
     )
-    drawer.layer(
-        Layer("text").text(
-            text,
-            Region(
-                ANAN_REGION_X,
-                ANAN_REGION_Y,
-                ANAN_REGION_WIDTH,
-                ANAN_REGION_HEIGHT,
-            ),
-            _text_style(max_font_size=60),
-        )
+    lettering = _native_text_image(
+        text, fonts, ANAN_REGION_WIDTH, ANAN_REGION_HEIGHT, max_font_size=60
     )
+    drawer.layer(Layer("text").image(lettering, ANAN_REGION_X, ANAN_REGION_Y))
     return drawer.render()
 
 
@@ -254,16 +271,16 @@ def draw_trial(character: Character, options: List[Option]) -> bytes:
         if has_emoji(option.text):
             emoji_regions.append((option.text, x + TEXT_OFFSET_X, y + TEXT_OFFSET_Y))
         else:
+            lettering = _native_text_image(
+                option.text,
+                fonts,
+                TEXT_WIDTH,
+                TEXT_HEIGHT,
+                max_font_size=MAX_FONT_HEIGHT,
+            )
             drawer.layer(
-                Layer(f"text-{index}").text(
-                    option.text,
-                    Region(
-                        x + TEXT_OFFSET_X,
-                        y + TEXT_OFFSET_Y,
-                        TEXT_WIDTH,
-                        TEXT_HEIGHT,
-                    ),
-                    _text_style(max_font_size=MAX_FONT_HEIGHT),
+                Layer(f"text-{index}").image(
+                    lettering, x + TEXT_OFFSET_X, y + TEXT_OFFSET_Y
                 )
             )
         drawer.layer(

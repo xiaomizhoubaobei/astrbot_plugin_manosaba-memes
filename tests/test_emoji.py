@@ -61,15 +61,36 @@ def test_variation_and_flag_aliases():
 def test_highlight_and_newlines_preserved():
     tokens = er.tokenize("a【好🐖】b\r\n[❤️]c")
     assert [t.text for t in tokens if t.highlighted] == [
-        "【",
         "好",
         "🐖",
-        "】",
         "[",
         "❤️",
         "]",
     ]
     assert sum(t.text == "\n" for t in tokens) == 1
+
+
+def test_completed_bracket_pairs_are_nested_and_consistent():
+    assert er.styled_segments("外【内[紫]【更】】后") == [
+        ("外", False),
+        ("内[紫]更", True),
+        ("后", False),
+    ]
+    assert er.styled_segments("【】") == [("【】", False)]
+    assert er.styled_segments("[ ]") == [("[ ]", True)]
+
+
+def test_unmatched_and_orphan_brackets_stay_literal():
+    assert er.styled_segments("前【未闭 [也未闭") == [("前【未闭 [也未闭", False)]
+    assert er.styled_segments("孤立】和]收尾") == [("孤立】和]收尾", False)]
+
+
+def test_native_markers_cannot_collide_after_bracket_normalization():
+    text = "【\ue000MANO【0S\ue001】】"
+    markup, start, end = er.native_highlight_markup(text)
+    assert start != "\ue000MANO0S\ue001"
+    assert end != "\ue000MANO0E\ue001"
+    assert markup == f"{start}\ue000MANO0S\ue001{end}"
 
 
 def test_source_pig_is_exact_approved_noto_asset():
@@ -122,8 +143,13 @@ def test_mixed_layout_is_inside_region(text):
 
 
 def test_too_many_newlines_is_a_controlled_error():
-    with pytest.raises(ValueError, match="换行过多"):
+    with pytest.raises(er.TextFitError, match="换行过多"):
         er.render_mixed("🐖\n" * 100, FONT, 319, 204)
+
+
+def test_dense_mixed_text_raises_text_fit_error():
+    with pytest.raises(er.TextFitError):
+        er.render_mixed("A\n" * 80, FONT, 319, 204)
 
 
 def test_cached_fonts_do_not_lock_files_on_windows(tmp_path):

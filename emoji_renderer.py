@@ -26,6 +26,10 @@ class Token:
     highlighted: bool = False
 
 
+class TextFitError(ValueError):
+    """Input text cannot fit legibly in its image region."""
+
+
 def has_emoji(text: str) -> bool:
     """Return whether the text contains an emoji code point."""
     return EMOJI.search(text) is not None
@@ -37,28 +41,96 @@ def asset_index() -> dict[str, str]:
     return json.loads((ASSET_ROOT / "index.json").read_text(encoding="utf-8"))
 
 
-def tokenize(text: str) -> list[Token]:
-    """Keep ZWJ, skin tone, flag, variation and keycap sequences indivisible."""
-    tokens = []
-    closing = []
-    index = asset_index()
-    for cluster in GRAPHEMES.findall(
+def _clusters(text: str) -> list[str]:
+    return GRAPHEMES.findall(
         text.replace("\r\n", "\n").replace("\r", "\n").replace("\t", "    ")
-    ):
+    )
+
+
+def _styled_text_tokens(text: str) -> list[Token]:
+    """Pair only well-nested brackets; leave unmatched syntax literal."""
+    clusters = _clusters(text)
+    stack: list[tuple[int, str, str]] = []
+    pairs: list[tuple[int, int, str]] = []
+    for index, cluster in enumerate(clusters):
         if cluster in ("[", "【"):
-            closing.append("]" if cluster == "[" else "】")
-        highlighted = bool(closing)
+            stack.append((index, "]" if cluster == "[" else "】", cluster))
+        elif (
+            cluster
+            in (
+                "]",
+                "】",
+            )
+            and stack
+            and stack[-1][1] == cluster
+        ):
+            start, _, opening = stack.pop()
+            if opening != "【" or "".join(clusters[start + 1 : index]).strip():
+                pairs.append((start, index, opening))
+
+    highlighted = [False] * len(clusters)
+    remove = set()
+    for start, end, opening in pairs:
+        first, last = (start, end) if opening == "[" else (start + 1, end - 1)
+        if opening == "【":
+            remove.update((start, end))
+        for index in range(first, last + 1):
+            highlighted[index] = True
+
+    index = asset_index()
+    tokens = []
+    for position, cluster in enumerate(clusters):
+        if position in remove:
+            continue
         if has_emoji(cluster):
             key = "_".join(f"{ord(c):x}" for c in cluster if c not in "\ufe0e\ufe0f")
             asset = index.get(key)
-            # Unknown/new sequences are labelled instead of being split into
+            # Unknown/new sequences are labelled rather than being split into
             # misleading component emoji or drawn as missing-font boxes.
-            tokens.append(Token(cluster if asset else "[表情]", asset, highlighted))
+            tokens.append(
+                Token(cluster if asset else "[表情]", asset, highlighted[position])
+            )
         else:
-            tokens.append(Token(cluster, None, highlighted))
-        if closing and cluster == closing[-1]:
-            closing.pop()
+            tokens.append(Token(cluster, None, highlighted[position]))
     return tokens
+
+
+def tokenize(text: str) -> list[Token]:
+    """Tokenize text/emoji with shared, completed-bracket highlighting."""
+    return _styled_text_tokens(text)
+
+
+def styled_segments(text: str) -> list[tuple[str, bool]]:
+    """Return display text in adjacent runs sharing the same highlight style."""
+    segments: list[tuple[str, bool]] = []
+    for token in _styled_text_tokens(text):
+        if segments and segments[-1][1] == token.highlighted:
+            value, highlighted = segments[-1]
+            segments[-1] = (value + token.text, highlighted)
+        else:
+            segments.append((token.text, token.highlighted))
+    return segments
+
+
+def native_highlight_markup(text: str) -> tuple[str, str, str]:
+    """Wrap styled runs with a collision-free synthetic native parse marker."""
+    segments = styled_segments(text)
+    visible_text = "".join(run for run, _ in segments)
+    for number in range(1024):
+        start = f"\ue000MANO{number}S\ue001"
+        end = f"\ue000MANO{number}E\ue001"
+        if all(
+            candidate not in source
+            for source in (text, visible_text)
+            for candidate in (start, end)
+        ):
+            break
+    else:
+        raise ValueError("无法生成文本样式标记")
+    markup = "".join(
+        start + run + end if highlighted else run for run, highlighted in segments
+    )
+    return markup, start, end
 
 
 @lru_cache(maxsize=16)
@@ -167,7 +239,7 @@ def render_mixed(
         else:
             high = size - 1
     if best is None:
-        raise ValueError("文本或换行过多，无法在图片区域内清晰显示")
+        raise TextFitError("文本或换行过多，无法在图片区域内清晰显示")
     size, lines, content_height, spacing = best
     font = _font(font_path, size)
     canvas = Image.new("RGBA", (width, height))

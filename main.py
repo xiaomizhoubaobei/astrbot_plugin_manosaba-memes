@@ -11,6 +11,7 @@ from astrbot.api.star import Context, Star, StarTools
 
 from .constants import OPTIONS_PER_PAGE
 from .drawer import draw_anan, draw_trial
+from .emoji_renderer import TextFitError
 from .models import Character
 from .utils import TRIAL_TRIGGER, get_character, parse_anan, parse_trial
 
@@ -105,6 +106,9 @@ class ManosabaMemesPlugin(Star):
         try:
             async with self._render_lock:
                 image_bytes = await asyncio.to_thread(draw_anan, text, face)
+        except TextFitError as exc:
+            yield event.plain_result(f"{exc}，请缩短文本或减少换行后重试")
+            return
         except Exception:
             logger.exception("生成安安图片失败")
             yield event.plain_result("生成图片失败，请查看控制台日志")
@@ -137,6 +141,9 @@ class ManosabaMemesPlugin(Star):
                         options[offset : offset + OPTIONS_PER_PAGE],
                     )
                     chain.append(Image.fromBytes(data))
+        except TextFitError as exc:
+            yield event.plain_result(f"{exc}，请缩短选项或减少换行后重试")
+            return
         except Exception:
             logger.exception("生成审判图片失败")
             yield event.plain_result("生成图片失败，请查看控制台日志")
@@ -178,7 +185,7 @@ class ManosabaMemesPlugin(Star):
 📖 指令列表：
 
 1️⃣ 安安说
-用法: 安安说 [文本] [表情]
+用法: 安安说 [文本] [表情]；也可在末尾写 表情=表情名
 说明: 让安安举着写了你想说的话的素描本
 表情可选: 害羞, 生气, 病娇, 无语, 开心
 别名: anan说, anansays
@@ -202,9 +209,10 @@ class ManosabaMemesPlugin(Star):
 
 💡 小贴士:
 • 在文本中输入 \\n 可以换行
-• 中括号【】中的文字会被渲染成紫色
+• 配对的【内容】去掉括号并渲染成紫色；配对的[内容]保留括号并渲染成紫色，未配对括号按原文显示
 • 支持 🐖、❤️、👍🏻 等 Noto 2D 彩色 emoji，未收录组合显示 [表情]
-• 最多支持 10 个选项，超过 3 个时自动分页，保留清晰字号
+• 最多输入 10 个选项，每张图片最多 3 项，超过后按顺序分页
+• 【魔法:诺亚】只决定该选项旁的魔法图标；右侧立绘用「切换角色 艾玛」或「切换角色 希罗」单独选择
 • 安安文本最多 300 字，每个审判选项最多 200 字
 • 角色按平台、会话、用户独立保存，重启后依然有效
 • 角色名和表情名会自动去除首尾空格，支持常见输入格式"""
