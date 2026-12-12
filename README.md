@@ -18,7 +18,7 @@
 [![Issue Close Rate](https://commit.cool/badge/issues/close_rate/XMZZUZHI/Astrbot/astrbot_plugin_manosaba-memes)](https://cnb.cool/XMZZUZHI/Astrbot/astrbot_plugin_manosaba-memes)
 [![PR Merge Rate](https://commit.cool/badge/pull/merge_rate/XMZZUZHI/Astrbot/astrbot_plugin_manosaba-memes)](https://cnb.cool/XMZZUZHI/Astrbot/astrbot_plugin_manosaba-memes)
 
-生成「魔法少女的魔法审判」相关表情包的 AstrBot 插件。
+用 AstrBot 生成《魔法少女的魔女审判》表情包：让安安举牌，或为 13 位角色搭配审判选项和魔法图标。
 
 ## 功能特性
 
@@ -38,13 +38,13 @@
 ```
 
 ### 审判表情包
-生成审判时的选项图片
+每行写一个选项，最多 10 项，每张图最多 3 项，超出自动分页。右侧显示你当前选中的角色。
 
 **用法**: `【疑问/反驳/伪证/赞同/魔法:[角色名]】[文本]`
 
 **类型**: 疑问, 反驳, 伪证, 赞同, 魔法
 
-**魔法角色**: 梅露露, 诺亚, 汉娜, 奈叶香, 亚里沙, 米莉亚, 雪莉, 艾玛, 玛格, 安安, 可可, 希罗, 蕾雅
+**魔法图标**：使用下方[角色列表](#切换角色)中的中文名。例如，`【魔法:诺亚】` 只指定该选项的图标，不切换右侧立绘。
 
 **示例**:
 ```
@@ -54,16 +54,16 @@
 ```
 
 ### 切换角色
-切换审判表情包中的角色
+默认立绘为艾玛。保留艾玛和希罗的原图，新增的 11 张立绘按两人的半脸构图逐一调整了位置和缩放比例。
 
-**用法**: `切换角色 [角色名]`
+- `切换角色`：查看当前立绘和全部可选角色，不更改偏好。
+- `切换角色 角色名`：切换右侧立绘。偏好按平台、会话和用户独立保存，重启后仍生效，兼容旧版的 `Ema` 和 `Hiro` 设置。
 
-**可选角色**: 艾玛, 希罗
+**可选角色**：艾玛、希罗、梅露露、诺亚、汉娜、奈叶香、亚里沙、米莉亚、雪莉、玛格、安安、可可、蕾雅
 
-**示例**:
-```
-切换角色 希罗
-```
+**示例**：先发送 `切换角色 玛格`，再单独发送 `【魔法:诺亚】液体操控`。图片右侧是玛格，选项旁是诺亚的魔法图标。
+
+![13 位角色的审判半脸立绘与切换名称](assets/trial/portraits.jpg)
 
 ### 帮助命令
 查看完整的使用说明
@@ -86,24 +86,24 @@
 ## 小贴士
 
 - 在文本中输入 `\n` 可以换行
-- 中括号 `【】` 中的内容会被渲染成紫色
-- 审判表情包支持多行输入生成多个选项
-- 最多 10 个选项，每张图片最多 3 项，超过后按顺序自动分页
-- 角色按平台、会话和用户分别保存；兼容旧版会话偏好文件中的 Ema/Hiro 值
-- 安安文本最多 300 字，每个审判选项最多 200 字；错误行会提示错误，空行会被忽略
+- 配对的 `【内容】` 去掉括号并将内容渲染成紫色；配对的 `[内容]` 保留括号并将内容渲染成紫色，未配对括号按原文显示
+- 安安说可用已知表情名作末尾简写（如 `安安说 你好 开心`），也可明确写 `安安说 你好 表情=开心`；未知的简写按正文处理，显式值须为支持的表情名
+- 例如，`安安说 你好 火星脸` 会把“火星脸”当作正文并使用默认表情；`安安说 你好 表情=火星脸` 会因显式表情名无效而提示错误
+- 安安文本最多 300 字，每个审判选项最多 200 字；已识别的审判输入若含错误行会提示行号，空行会被忽略
 - 安安命令后的表情名支持普通空格、全角空格和制表符分隔
 - 审判格式每行一项，行内换行请使用字面量 `\n`；直接发送以 `【疑问】` 等开头的消息即可
 
 ## 依赖
 
-- `sketchbook-py>=0.2.1,<1.0.0`
+- `sketchbook-py>=1.2.1,<2.0.0`
 - `Pillow>=10.4.0,<13`
 - `regex>=2024.11.6`
 
 ## 开发信息
 
 - **插件名称**: astrbot_plugin_manosaba_memes
-- **版本**: v0.0.5
+- **版本**: v0.0.6
+- **更新记录**: [CHANGELOG.md](CHANGELOG.md)
 - **作者**: 祁筱欣
 - **仓库**: https://github.com/xiaomizhoubaobei/astrbot_plugin_manosaba-memes
 - **基于**: [nonebot-plugin-manosaba-memes](https://github.com/zhaomaoniu/nonebot-plugin-manosaba-memes)
@@ -113,6 +113,7 @@
 - 感谢 [TY_Ling](https://github.com/TY_Ling) 提出了写这个插件的想法
 - 感谢 [Mythos_404](https://github.com/Mythos-404) 编写了高效又好用的绘图库 sketchbook-py
 - 感谢 [Acacia](https://github.com/Acacia-997) 制作了魔法少女ノ魔女裁判
+- 新增的 11 张审判立绘由 Manosaba Character Extracter（MCE）从游戏素材合成并裁切，游戏美术归原权利人所有。运行插件时无需安装 MCE。
 
 ## 许可证
 
@@ -125,7 +126,7 @@
 
 ## 构建与测试
 
-`build_release.py` 会检查模块名、必需文件、emoji 索引与素材哈希，生成包含绘图模块、图片、字体及许可文件的完整安装包：
+`build_release.py` 会检查模块名、全部 13 张角色立绘等必需文件、emoji 索引与素材哈希，生成包含绘图模块、图片、字体及许可文件的完整安装包：
 
 ```shell
 python build_release.py --output dist/astrbot_plugin_manosaba_memes.zip

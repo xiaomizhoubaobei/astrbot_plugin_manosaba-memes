@@ -8,6 +8,11 @@ import re
 import zipfile
 from pathlib import Path
 
+if __package__:
+    from .models import Character
+else:  # python build_release.py
+    from models import Character
+
 ROOT = Path(__file__).resolve().parent
 MODULES = (
     "__init__.py",
@@ -49,8 +54,7 @@ def build(output: Path | None = None) -> Path:
             "anan/base_overlay.png",
             "trial/black.png",
             "trial/background.png",
-            "trial/ema.png",
-            "trial/hiro.png",
+            *(f"trial/{role.portrait_file}" for role in Character),
             "trial/option.png",
             "fonts/SourceHanSansSC-Bold.otf",
             "fonts/SourceHanSerifSC.otf",
