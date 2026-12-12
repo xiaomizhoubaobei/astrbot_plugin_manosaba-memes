@@ -69,7 +69,7 @@ def _styled_text_tokens(text: str) -> list[Token]:
                 pairs.append((start, index, opening))
 
     highlighted = [False] * len(clusters)
-    remove = set()
+    remove: set[int] = set()
     for start, end, opening in pairs:
         first, last = (start, end) if opening == "[" else (start + 1, end - 1)
         if opening == "【":
@@ -77,14 +77,14 @@ def _styled_text_tokens(text: str) -> list[Token]:
         for index in range(first, last + 1):
             highlighted[index] = True
 
-    index = asset_index()
+    emoji_assets = asset_index()
     tokens = []
     for position, cluster in enumerate(clusters):
         if position in remove:
             continue
         if has_emoji(cluster):
             key = "_".join(f"{ord(c):x}" for c in cluster if c not in "\ufe0e\ufe0f")
-            asset = index.get(key)
+            asset = emoji_assets.get(key)
             # Unknown/new sequences are labelled rather than being split into
             # misleading component emoji or drawn as missing-font boxes.
             tokens.append(
