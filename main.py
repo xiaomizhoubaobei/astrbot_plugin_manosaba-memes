@@ -12,7 +12,7 @@ from astrbot.api.star import Context, Star, StarTools
 from .constants import OPTIONS_PER_PAGE
 from .drawer import draw_anan, draw_trial
 from .emoji_renderer import TextFitError
-from .models import Character
+from .models import CHARACTER_LIST, CHARACTER_NAMES, Character
 from .utils import TRIAL_TRIGGER, get_character, parse_anan, parse_trial
 
 
@@ -122,7 +122,7 @@ class ManosabaMemesPlugin(Star):
         """生成审判表情包
 
         用法: 【疑问/反驳/伪证/赞同/魔法:[角色名]】这是一个选项文本
-        角色名可选: 梅露露, 诺亚, 汉娜, 奈叶香, 亚里沙, 米莉亚, 雪莉, 艾玛, 玛格, 安安, 可可, 希罗, 蕾雅
+        魔法角色名列表见「魔裁帮助」。
         可发送多行以添加多个选项，最多 10 个，每页 3 个自动分页。
         """
         try:
@@ -155,7 +155,11 @@ class ManosabaMemesPlugin(Star):
         """Switch the preferred trial character for the current user."""
         parts = event.message_str.split(maxsplit=1)
         if len(parts) < 2:
-            yield event.plain_result("请输入角色名。用法: 切换角色 [角色名]")
+            current = CHARACTER_NAMES[self._character_for(event)]
+            yield event.plain_result(
+                f"当前立绘：{current}\n请输入角色名。用法: 切换角色 [角色名]\n"
+                f"可选角色：{CHARACTER_LIST}"
+            )
             return
         try:
             character = get_character(parts[1])
@@ -174,13 +178,13 @@ class ManosabaMemesPlugin(Star):
                 "角色切换失败：无法保存偏好，请检查插件数据目录权限"
             )
             return
-        name = "艾玛" if character == Character.EMA else "希罗"
+        name = CHARACTER_NAMES[character]
         yield event.plain_result(f"已切换角色为 {name}（仅当前会话中的你生效，已保存）")
 
     @filter.command("魔裁帮助", alias={"manosaba帮助", "魔裁help"})
     async def handle_help(self, event: AstrMessageEvent):
         """显示插件帮助信息"""
-        help_text = """🌸 魔裁 Memes 插件使用说明 🌸
+        help_text = f"""🌸 魔裁 Memes 插件使用说明 🌸
 
 📖 指令列表：
 
@@ -196,23 +200,23 @@ class ManosabaMemesPlugin(Star):
 用法: 【疑问/反驳/伪证/赞同/魔法:[角色名]】[文本]
 说明: 生成审判时的选项图片，支持多行输入生成多个选项
 类型: 疑问, 反驳, 伪证, 赞同, 魔法
-魔法角色: 梅露露, 诺亚, 汉娜, 奈叶香, 亚里沙, 米莉亚, 雪莉, 艾玛, 玛格, 安安, 可可, 希罗, 蕾雅
+魔法角色: {CHARACTER_LIST}
 注意：最多支持 10 个选项，每张图片最多 3 项，超出自动分页
 示例: 【伪证】我和艾玛不是恋人
 示例: 【魔法: 诺亚】液体操控  （冒号后可以有空格）
 
 3️⃣ 切换角色
 用法: 切换角色 [角色名]
-说明: 切换审判表情包中的角色（自动保存）
-角色可选: 艾玛, 希罗
-示例: 切换角色 希罗
+说明: 切换审判右侧立绘（自动保存），不填角色名可查看当前立绘和角色列表
+角色可选: {CHARACTER_LIST}
+示例: 切换角色 诺亚
 
 💡 小贴士:
 • 在文本中输入 \\n 可以换行
 • 配对的【内容】去掉括号并渲染成紫色；配对的[内容]保留括号并渲染成紫色，未配对括号按原文显示
 • 支持 🐖、❤️、👍🏻 等 Noto 2D 彩色 emoji，未收录组合显示 [表情]
 • 最多输入 10 个选项，每张图片最多 3 项，超过后按顺序分页
-• 【魔法:诺亚】只决定该选项旁的魔法图标；右侧立绘用「切换角色 艾玛」或「切换角色 希罗」单独选择
+• 【魔法:诺亚】只决定该选项旁的魔法图标；右侧立绘用「切换角色 角色名」单独选择
 • 安安文本最多 300 字，每个审判选项最多 200 字
 • 角色按平台、会话、用户独立保存，重启后依然有效
 • 角色名和表情名会自动去除首尾空格，支持常见输入格式"""

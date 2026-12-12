@@ -7,6 +7,7 @@
 import hashlib
 import json
 import zipfile
+from pathlib import Path
 
 import pytest
 from astrbot_plugin_manosaba_memes import build_release
@@ -27,8 +28,7 @@ REQUIRED = (
     "assets/anan/base_overlay.png",
     "assets/trial/black.png",
     "assets/trial/background.png",
-    "assets/trial/ema.png",
-    "assets/trial/hiro.png",
+    *(f"assets/trial/{role.portrait_file}" for role in build_release.Character),
     "assets/trial/option.png",
     "assets/fonts/SourceHanSansSC-Bold.otf",
     "assets/fonts/SourceHanSerifSC.otf",
@@ -74,6 +74,7 @@ def test_build_produces_valid_archive(project, tmp_path):
         assert bundle.testzip() is None
         names = set(bundle.namelist())
         assert f"{NAME}/main.py" in names
+        assert f"{NAME}/assets/trial/noah.png" in names
         assert f"{NAME}/assets/noto_emoji/png/{EMOJI_FILE}" in names
         assert all(name.startswith(f"{NAME}/") for name in names)
 
@@ -84,10 +85,12 @@ def test_build_rejects_illegal_module_name(project):
         build_release.build(project / "out.zip")
 
 
-def test_build_requires_all_files(project):
-    (project / "main.py").unlink()
-    with pytest.raises(FileNotFoundError, match="main.py"):
+@pytest.mark.parametrize("missing", ["main.py", "assets/trial/noah.png"])
+def test_build_requires_all_files(project, missing):
+    (project / missing).unlink()
+    with pytest.raises(FileNotFoundError) as exc:
         build_release.build(project / "out.zip")
+    assert str(Path(missing)) in str(exc.value)
 
 
 def test_build_rejects_bad_emoji_hash(project):

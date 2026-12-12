@@ -8,7 +8,7 @@ import pytest
 from astrbot_plugin_manosaba_memes import main as main_mod
 from astrbot_plugin_manosaba_memes.constants import FACE_WHITELIST
 from astrbot_plugin_manosaba_memes.main import ManosabaMemesPlugin
-from astrbot_plugin_manosaba_memes.models import Character
+from astrbot_plugin_manosaba_memes.models import Character, Statement
 
 
 class FakeEvent:
@@ -179,6 +179,19 @@ async def test_handle_trial_magic_with_arg(plugin: ManosabaMemesPlugin) -> None:
     assert out[0][0] == "chain"
 
 
+async def test_magic_does_not_switch_portrait(plugin, monkeypatch) -> None:
+    seen = []
+
+    def render(character, options):
+        seen.append((character, options[0].statement))
+        return b"image"
+
+    monkeypatch.setattr(main_mod, "draw_trial", render)
+    await _drain(plugin.handle_switch_character(FakeEvent("切换角色 玛格")))
+    await _drain(plugin.handle_trial(FakeEvent("【魔法:诺亚】液体操控")))
+    assert seen == [(Character.MARGO, Statement.MAGIC_EKITAISOUSA)]
+
+
 async def test_handle_trial_bad_statement_reports_error(
     plugin: ManosabaMemesPlugin,
 ) -> None:
@@ -214,13 +227,29 @@ async def test_handle_trial_draw_failure_reports(
 
 
 async def test_switch_character_requires_name(plugin: ManosabaMemesPlugin) -> None:
+    await _drain(plugin.handle_switch_character(FakeEvent("切换角色 诺亚")))
     out = await _drain(plugin.handle_switch_character(FakeEvent("切换角色")))
     assert out[0][0] == "plain" and "请输入角色名" in out[0][1]
+    assert "当前立绘：诺亚" in out[0][1] and "蕾雅" in out[0][1]
 
 
 @pytest.mark.parametrize(
     ("name", "expected"),
-    [("艾玛", Character.EMA), ("希罗", Character.HIRO)],
+    [
+        ("艾玛", Character.EMA),
+        ("希罗", Character.HIRO),
+        ("梅露露", Character.MERURU),
+        ("诺亚", Character.NOAH),
+        ("汉娜", Character.HANNA),
+        ("奈叶香", Character.NANOKA),
+        ("亚里沙", Character.ALISA),
+        ("米莉亚", Character.MIRIA),
+        ("雪莉", Character.SHERRY),
+        ("玛格", Character.MARGO),
+        ("安安", Character.ANAN),
+        ("可可", Character.COCO),
+        ("蕾雅", Character.LEIA),
+    ],
 )
 async def test_switch_character_success(
     plugin: ManosabaMemesPlugin, name: str, expected: Character
@@ -234,6 +263,9 @@ async def test_switch_character_success(
         json.loads(plugin.data_file.read_text(encoding="utf-8"))[event.key]
         == expected.value
     )
+    plugin.character_map.clear()
+    await plugin._load_character_preferences()
+    assert plugin._character_for(event) is expected
 
 
 async def test_switch_character_invalid(plugin: ManosabaMemesPlugin) -> None:

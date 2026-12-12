@@ -247,16 +247,11 @@ def draw_trial(character: Character, options: List[Option]) -> bytes:
             Region(0, 0, TRIAL_IMAGE_WIDTH, TRIAL_IMAGE_HEIGHT),
         )
     )
-    drawer.layer(
-        Layer("character").image_fit(
-            str(
-                PLUGIN_PATH
-                / "assets/trial"
-                / ("ema.png" if character == Character.EMA else "hiro.png")
-            ),
-            Region(667, 0, TRIAL_IMAGE_WIDTH - 667, TRIAL_IMAGE_HEIGHT),
-        )
-    )
+    # Portraits share the canvas height, but wide hats and props need extra room.
+    portrait = PLUGIN_PATH / "assets/trial" / character.portrait_file
+    with Image.open(portrait) as image:
+        left = TRIAL_IMAGE_WIDTH - image.width
+    drawer.layer(Layer("character").image(str(portrait), left, 0))
 
     # Keep the original renderer for plain text. Emoji text is composited in
     # its bounded region after the scene, without touching character artwork.

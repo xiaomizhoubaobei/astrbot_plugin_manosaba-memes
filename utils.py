@@ -10,7 +10,7 @@ import re
 from typing import Optional
 
 from .constants import FACE_WHITELIST, MAX_ANAN_TEXT_LENGTH, MAX_OPTIONS_COUNT
-from .models import Character, Option, Statement
+from .models import CHARACTER_LIST, CHARACTER_NAMES, Character, Option, Statement
 
 # Compile flags into the pattern: AstrBot's regex decorator does not apply a
 # separate flags keyword to RegexFilter.
@@ -212,16 +212,8 @@ def get_character(character: str) -> Character:
     if not normalized_character:
         raise ValueError("Character name cannot be empty or whitespace only")
 
-    mapping = {
-        "艾玛": Character.EMA,
-        "希罗": Character.HIRO,
-        # Older versions persist enum values, not the Chinese display names.
-        "Ema": Character.EMA,
-        "Hiro": Character.HIRO,
-    }
-
-    # 使用 .get() 方法，如果键不存在则抛出清晰的 ValueError
-    result = mapping.get(normalized_character)
-    if result is None:
-        raise ValueError(f"无效的角色 '{character}'，请从以下选项中选择：艾玛, 希罗")
-    return result
+    # Commands use display names; preference files store stable enum values.
+    for role, name in CHARACTER_NAMES.items():
+        if normalized_character in (name, role.value):
+            return role
+    raise ValueError(f"无效的角色 '{character}'，请从以下选项中选择：{CHARACTER_LIST}")
