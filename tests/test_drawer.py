@@ -1,4 +1,6 @@
-"""drawer.py 单测：路径白名单、坐标布局与绘图流程（stub sketchbook）。"""
+"""drawer.py 单测：路径白名单、坐标布局与真实绘图流程。"""
+
+from pathlib import Path
 
 import pytest
 from astrbot_plugin_manosaba_memes.constants import (
@@ -23,14 +25,13 @@ from astrbot_plugin_manosaba_memes.models import Character, Option, Statement
 
 def test_get_anan_base_image_default() -> None:
     path = get_anan_base_image()
-    assert path.endswith("assets/anan/base.png")
-    assert path.startswith(str(PLUGIN_PATH))
+    assert Path(path) == PLUGIN_PATH / "assets/anan/base.png"
 
 
 @pytest.mark.parametrize("face", sorted(FACE_WHITELIST))
 def test_get_anan_base_image_whitelisted(face: str) -> None:
     path = get_anan_base_image(face)
-    assert path.endswith(f"assets/anan/{face}.png")
+    assert Path(path) == PLUGIN_PATH / "assets/anan" / f"{face}.png"
 
 
 @pytest.mark.parametrize("bad", ["../../etc/passwd", "unknown", "base"])
@@ -61,7 +62,9 @@ def test_draw_anan_returns_bytes() -> None:
     ],
 )
 def test_get_statement_image(statement: Statement, filename: str) -> None:
-    assert get_statement_image(statement).endswith(f"assets/trial/{filename}")
+    assert (
+        Path(get_statement_image(statement)) == PLUGIN_PATH / "assets/trial" / filename
+    )
 
 
 def test_get_statement_image_rejects_unknown() -> None:
@@ -106,13 +109,16 @@ def _options(count: int) -> list[Option]:
     return [Option(Statement.DOUBT, f"选项{i}") for i in range(count)]
 
 
-@pytest.mark.parametrize("character", [Character.EMA, Character.HIRO])
+@pytest.mark.parametrize("character", list(Character))
 def test_draw_trial_by_character(character: Character) -> None:
     result = draw_trial(character, _options(2))
     from io import BytesIO
 
     from PIL import Image
 
+    with Image.open(PLUGIN_PATH / "assets/trial" / character.portrait_file) as portrait:
+        assert portrait.height == TRIAL_IMAGE_HEIGHT
+        assert portrait.mode == "RGBA"
     with Image.open(BytesIO(result)) as image:
         image.load()
         assert image.size == (1260, 1080)

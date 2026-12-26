@@ -16,6 +16,7 @@ from astrbot_plugin_manosaba_memes.drawer import (
     draw_trial,
     get_option_coordinates,
 )
+from astrbot_plugin_manosaba_memes.emoji_renderer import TextFitError
 from astrbot_plugin_manosaba_memes.models import Character, Option, Statement
 from astrbot_plugin_manosaba_memes.utils import TRIAL_TRIGGER, parse_anan, parse_trial
 from PIL import Image
@@ -76,6 +77,14 @@ def test_long_trial_text_clear_of_icon():
 def test_anan_input():
     assert parse_anan("第一行\\n第二行\u3000开心 ") == ("第一行\n第二行", "开心")
     assert parse_anan("今天很 开心呀") == ("今天很 开心呀", None)
+    assert parse_anan("今天很开心 表情=害羞") == ("今天很开心", "害羞")
+    assert parse_anan("正文 开心呀") == ("正文 开心呀", None)
+    with pytest.raises(ValueError, match="表情名"):
+        parse_anan("正文 表情=错误")
+    with pytest.raises(ValueError, match="表情="):
+        parse_anan("正文 表情=")
+    with pytest.raises(ValueError, match="文本"):
+        parse_anan("表情=开心")
     with pytest.raises(ValueError):
         parse_anan("\\n 开心")
     with pytest.raises(ValueError):
@@ -88,6 +97,32 @@ def test_trial_input():
     assert options[1].statement == Statement.MAGIC_EKITAISOUSA
     assert TRIAL_TRIGGER.search("  【疑问】测试")
     assert not TRIAL_TRIGGER.search("聊天里引用【疑问】测试")
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "【疑問】測試\n【疑问】测试",
+        "【魔法:诺亚\r\n【赞同】测试",
+    ],
+)
+def test_trial_trigger_routes_only_explicit_trial_like_malformed_first_lines(message):
+    assert TRIAL_TRIGGER.search(message)
+    with pytest.raises(ValueError, match="第 1 行格式错误"):
+        parse_trial(message)
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "聊天里的【魔法少女的魔女裁判】活动通知\n【疑问】示例",
+        "【魔法少女的魔女审判】\n【疑问】示例",
+        '引用："【疑问】这只是引用"',
+        "【随机分类】聊天\n【疑问】示例",
+    ],
+)
+def test_trial_trigger_ignores_unrelated_bracketed_messages(message):
+    assert not TRIAL_TRIGGER.search(message)
 
 
 @pytest.mark.parametrize(
@@ -115,6 +150,34 @@ def test_actual_anan_render(face):
         image.load()
         assert image.size == (541, 648)
         assert any(pixel[:3] == BRACKET_COLOR[:3] for pixel in image.getdata())
+
+
+def test_oversized_native_text_fails_instead_of_returning_blank_art():
+    with pytest.raises(TextFitError):
+        draw_anan("\n".join(["A"] * 80))
+    with pytest.raises(TextFitError):
+        draw_anan("A" * 299)
+    with pytest.raises(TextFitError):
+        draw_trial(Character.EMA, [Option(Statement.DOUBT, "A" * 200)])
+
+
+def test_text_fit_errors_are_actionable_and_trial_pages_are_atomic():
+    async def scenario():
+        plugin = main.ManosabaMemesPlugin(None)
+        anan = await collect(plugin.handle_anan_says(Event("安安说 " + "A" * 299)))
+        assert len(anan) == 1 and "请缩短文本" in anan[0]
+        text = "\n".join(
+            [
+                "【疑问】短选项1",
+                "【赞同】短选项2",
+                "【反驳】短选项3",
+                "【疑问】" + "A" * 200,
+            ]
+        )
+        trial = await collect(plugin.handle_trial(Event(text)))
+        assert len(trial) == 1 and "请缩短选项" in trial[0]
+
+    asyncio.run(scenario())
 
 
 @pytest.mark.parametrize("character", list(Character))

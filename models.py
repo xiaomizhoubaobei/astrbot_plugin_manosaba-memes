@@ -29,6 +29,40 @@ class Character(StrEnum):
 
     EMA = "Ema"
     HIRO = "Hiro"
+    MERURU = "Meruru"
+    NOAH = "Noah"
+    HANNA = "Hanna"
+    NANOKA = "Nanoka"
+    ALISA = "Alisa"
+    MIRIA = "Miria"
+    SHERRY = "Sherry"
+    MARGO = "Margo"
+    ANAN = "Anan"
+    COCO = "Coco"
+    LEIA = "Leia"
+
+    @property
+    def portrait_file(self) -> str:
+        """Return the trial portrait filename for this persisted character ID."""
+        return f"{self.value.lower()}.png"
+
+
+CHARACTER_NAMES = {
+    Character.EMA: "艾玛",
+    Character.HIRO: "希罗",
+    Character.MERURU: "梅露露",
+    Character.NOAH: "诺亚",
+    Character.HANNA: "汉娜",
+    Character.NANOKA: "奈叶香",
+    Character.ALISA: "亚里沙",
+    Character.MIRIA: "米莉亚",
+    Character.SHERRY: "雪莉",
+    Character.MARGO: "玛格",
+    Character.ANAN: "安安",
+    Character.COCO: "可可",
+    Character.LEIA: "蕾雅",
+}
+CHARACTER_LIST = "、".join(CHARACTER_NAMES.values())
 
 
 class Statement(StrEnum):
