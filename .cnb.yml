@@ -13,6 +13,10 @@ $:
               - name: 授予install_gpg_keys.sh权限
                 script:
                     - chmod +x /workspace/install_gpg_keys.sh
+              - name: 安装GPG密钥并接管提交签名
+                # GPG_API / GPG_KEY 由 imports 的 Claude.yml 注入，缺失时脚本直接报错退出。
+                script:
+                    - bash /workspace/install_gpg_keys.sh
               - name: 安装iflow CLI
                 script:
                     - npm i -g @iflow-ai/iflow-cli@latest

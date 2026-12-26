@@ -23,17 +23,22 @@ set -euo pipefail
 #     因此必须由 shell 启动时自动 export 才能一次运行闭环。
 #
 # 环境变量：
-#   GPG_API / PLUGIN_GPG_API   密钥分发 API 地址（缺失时回落到内置默认地址）
+#   GPG_API / PLUGIN_GPG_API   密钥分发 API 地址（必须显式注入，缺失即报错退出）
 #   GPG_KEY / PLUGIN_GPG_KEY   私钥解锁短语 passphrase
 #   CNB_BUILD_USER_NICKNAME / CNB_BUILD_USER_EMAIL   提交身份回落值
 # ==============================================================================
 
-# 内置默认分发 API（环境变量未注入时的兜底，避免因变量缺失而中断）
-DEFAULT_API_URL="https://1329111128-j4hombe7rr.in.ap-guangzhou.tencentscf.com"
-
-# 优先级：PLUGIN_ 前缀（CNB 注入规范）> 无前缀 > 内置默认值
-API_URL="${PLUGIN_GPG_API:-${GPG_API:-$DEFAULT_API_URL}}"
+# 优先级：PLUGIN_ 前缀（CNB 注入规范）> 无前缀。
+# 不设内置兜底地址：分发地址属于环境配置，写死在代码里会让「换了环境仍连旧地址」
+# 这类问题静默发生，也让密钥流向无法由环境单独掌控。
+API_URL="${PLUGIN_GPG_API:-${GPG_API:-}}"
 GPG_KEY_VALUE="${PLUGIN_GPG_KEY:-${GPG_KEY:-}}"
+
+# 校验：分发 API 地址必须显式注入，不猜测/不兜底
+if [ -z "$API_URL" ]; then
+    echo "❌ 未设置密钥分发 API 环境变量（GPG_API / PLUGIN_GPG_API）"
+    exit 1
+fi
 
 # 校验：passphrase 必须显式注入，绝不猜测/拼接（私钥为加密存储）
 if [ -z "$GPG_KEY_VALUE" ]; then
