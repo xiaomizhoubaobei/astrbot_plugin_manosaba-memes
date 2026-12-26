@@ -113,5 +113,9 @@ main:
                 username: ${GIT_USERNAME}
                 password: ${GIT_ACCESS_TOKEN}
                 branch: main
+                # 强制同步：GitHub 镜像侧可能已存在 CNB 没有的提交（例如直接在
+                # GitHub 页面操作产生的提交），非强制推送会被 fetch first 拒绝，
+                # 导致整条同步流水线失败。CNB 是主仓，镜像侧一律以本仓为准。
+                force: true
                 git_user: ${GIT_USERNAME}
                 git_email: ${GIT_EMAIL}
